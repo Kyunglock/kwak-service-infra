@@ -3,14 +3,15 @@
 **레포별로 무엇이 언제 어떻게 도는지는 `CI-FLOW.md` 를 보세요.**
 이 문서는 왜 그렇게 정했는지, 알려진 문제와 미룬 것들을 남깁니다.
 
-## 배포는 자동화하지 않는다
+## 배포: main 의 CI 가 성공하면 운영 맥에서
 
-배포 워크플로는 넣지 않았습니다. 서버에서 직접 합니다.
-과거 시도와 그때 드러난 사실을 남겨 둡니다.
+처음에는 **배포를 자동화하지 않기로** 했다가, `Investor-game` 과 같은 방식으로
+자동화했습니다. 준비물과 흐름은 `DEPLOY.md` 에 있습니다. 여기에는 처음에 왜
+뺐는지와, 그때 걱정한 것들을 지금 어떻게 다뤘는지를 남깁니다.
 
-### self-hosted 러너는 한 번도 동작한 적이 없다
+### 처음에 뺀 이유 — self-hosted 러너는 한 번도 동작한 적이 없었다
 
-기존 `deploy.yml` 의 실행 이력:
+예전 `deploy.yml` 의 실행 이력:
 
 - `kwak-service-fe` — `Deploy Frontend` 18회 전부 `cancelled`
 - `kwak-service-be` — `Deploy Backend` 29회 전부 `cancelled`
@@ -20,22 +21,33 @@
 `self-hosted` 라벨 러너가 job 을 가져간 적이 없습니다. 운영 컨테이너는 서버에서
 수동으로 띄운 것으로 보입니다.
 
-### 나중에 배포를 자동화한다면
+### 그때 걱정한 것과 지금의 처리
 
-1. **public 레포 + self-hosted 러너는 위험합니다.** fork PR 이 러너에서 외부 코드를
-   실행할 수 있습니다. 워크플로 조건만으로는 못 막습니다 — `pull_request` 이벤트는
-   PR 브랜치의 워크플로 파일을 쓰므로, 공격자가 자기 fork 에서 `runs-on: self-hosted`
-   를 써넣으면 우회됩니다.
-   현재 fe/be 는 **PR 생성이 `collaborators_only`** 로 잠겨 있어 외부인이 PR 자체를
-   열 수 없습니다. 이 설정을 풀면서 self-hosted 러너를 붙이면 안 됩니다.
-2. **`kwak-service-be` 에는 `docker-compose.yml` 과 각 서비스 `Dockerfile` 이
-   없습니다.** gitignore 에 있는 것도 아니고 그냥 존재하지 않습니다. 러너 작업공간에
-   수동으로 두는 것으로는 해결되지 않습니다 — `actions/checkout` 은 `clean` 입력이
-   기본 `true` 라 job 시작 시 `git clean -ffdx` 로 작업공간을 비웁니다.
-3. `collector` 의 compose 는 `env_file: .env` 를 요구합니다. `.env` 는 커밋할 수
-   없으므로 Secrets 에서 생성하는 단계가 필요합니다.
-4. 러너는 `--ephemeral` 로 등록하고, root 가 아닌 계정으로, 운영 호스트와 분리된
-   곳에 두는 편이 좋습니다.
+1. **러너가 없으면 job 이 쌓였다가 취소된다.**
+   → 저장소 변수 `DEPLOY_ENABLED` 가 `true` 일 때만 배포 job 이 돕니다. 러너를
+   등록하기 전에는 건너뜁니다.
+2. **public 레포 + self-hosted 러너는 위험하다.** fork PR 이 러너에서 외부 코드를
+   실행할 수 있고, 워크플로 조건만으로는 못 막습니다 — `pull_request` 이벤트는
+   PR 브랜치의 워크플로 파일을 쓰므로, 공격자가 자기 fork 에서 `runs-on` 을
+   써넣으면 우회됩니다.
+   → **해결된 것이 아니라 저장소 설정에 기대고 있습니다.** fe/be 는 PR 생성이
+   `collaborators_only` 로 잠겨 있어 외부인이 PR 자체를 열 수 없습니다. 러너를
+   붙여 둔 동안 이 설정을 풀면 안 됩니다(`DEPLOY.md` 의 보안 절).
+3. **`kwak-service-be` 에는 `docker-compose.yml` 과 각 서비스 `Dockerfile` 이 없다.**
+   러너 작업공간에 수동으로 두는 것으로는 해결되지 않습니다 — `actions/checkout`
+   은 job 시작 시 `git clean -ffdx` 로 작업공간을 비웁니다.
+   → 워크플로는 소스만 받고, 서버의 `deploy.sh` 가 운영 폴더에 있는 파일을 매번
+   소스 위에 복사한 뒤 빌드합니다.
+4. **`collector` 의 compose 는 `env_file: .env` 를 요구한다.**
+   → 같은 방식입니다. `.env` 는 서버에만 두고 `deploy.sh` 가 복사합니다. GitHub
+   Secrets 에 올리지 않습니다.
+5. **러너는 `--ephemeral` 로, 운영 호스트와 분리된 곳에 두는 편이 좋다.**
+   → 하지 않았습니다. 맥 한 대가 서버라 `Investor-game` 과 같이 운영 맥에 둡니다.
+
+### 확인되지 않은 것
+
+배포 워크플로는 actionlint 까지만 통과했습니다. 러너·변수·`deploy.sh` 가 준비된
+뒤 맥에서 처음 돌려 봐야 실제 동작이 확인됩니다.
 
 ## 검증 상태
 
