@@ -50,9 +50,12 @@ collector/.github/workflows/ci.yml                ─┘     .github/workflows/c
 
 기능 브랜치만 밀어두면 아무것도 돌지 않습니다. PR 을 열어야 검사가 시작됩니다.
 
-러너는 전부 `ubuntu-latest`(GitHub 호스팅)입니다. `self-hosted` 는 쓰지 않습니다 —
-fe/be 가 public 레포라 fork PR 이 self-hosted 러너에 닿으면 외부 코드가 서버에서
-실행될 수 있기 때문입니다.
+검사의 러너는 전부 `ubuntu-latest`(GitHub 호스팅)입니다. 검사에는 `self-hosted` 를
+쓰지 않습니다 — fe/be 가 public 레포라 fork PR 이 self-hosted 러너에 닿으면 외부
+코드가 서버에서 실행될 수 있기 때문입니다.
+
+main 에서 검사가 성공하면 각 레포의 `deploy.yml` 이 이어서 돌아 운영 맥에 반영합니다
+(이쪽만 self-hosted). `DEPLOY.md` 를 보세요.
 
 ---
 
@@ -210,7 +213,9 @@ HTML·JS·CSS 뿐이고 API 호출은 0건입니다.
 
 ## 배포
 
-**자동화하지 않습니다. 서버에서 직접 합니다.** 경위와 주의사항은 `CI-CD.md` 참고.
+main 에서 CI 가 성공하면 각 레포의 `deploy.yml` 이 운영 맥의 러너(라벨 `kwak-prod`)에서
+돌아 서버의 `deploy.sh` 를 부릅니다. 저장소 변수 `DEPLOY_ENABLED` 가 `true` 일 때만
+돕니다. 흐름과 준비물은 `DEPLOY.md`, 경위와 주의사항은 `CI-CD.md` 참고.
 
 ## main 보호 (예정)
 
